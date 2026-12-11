@@ -4,6 +4,7 @@
 
 const GRID_STEP = 0.10;
 const COLLISION_MARGIN = 0.002;
+const MOTION_SPEED_SCALE = 1.0;
 
 function requireTool(result, operation) {
   if (!result?.ok) {
@@ -234,7 +235,7 @@ function executePath(tools, path, startJoints) {
       if (!checked.data.colliding) break;
       next -= 1;
     }
-    const move = tools.moveJoints(path[next].joints, { speedScale: 0.7 });
+    const move = tools.moveJoints(path[next].joints, { speedScale: MOTION_SPEED_SCALE });
     requireTool(move, 'moveJoints');
     current = path[next].joints;
     cursor = next + 1;
@@ -243,7 +244,7 @@ function executePath(tools, path, startJoints) {
 
 function moveLinear(tools, position, yaw = 0) {
   requireTool(
-    tools.moveToPose({ position, yaw }, { mode: 'linear', speedScale: 0.5 }),
+    tools.moveToPose({ position, yaw }, { mode: 'linear', speedScale: MOTION_SPEED_SCALE }),
     'moveToPose(linear)'
   );
 }
