@@ -103,6 +103,8 @@ class VisionPipelineTests(unittest.TestCase):
                 self.calls = 0
 
             def ground(self, frame: np.ndarray, description: str) -> Grounding:
+                if frame.size == 0:
+                    raise ValueError("The test grounder requires a non-empty image.")
                 self.calls += 1
                 if self.calls == 1:
                     return Grounding(True, MOCK_BOX, description, 1.0)
@@ -143,6 +145,8 @@ class VisionPipelineTests(unittest.TestCase):
     def test_slow_grounder_does_not_block_frame_call(self) -> None:
         class SlowGrounder:
             def ground(self, frame: np.ndarray, description: str) -> Grounding:
+                if frame.size == 0:
+                    raise ValueError("The test grounder requires a non-empty image.")
                 time.sleep(0.25)
                 return Grounding(True, MOCK_BOX, description, 1.0)
 
@@ -169,11 +173,15 @@ class VisionPipelineTests(unittest.TestCase):
         eigenvalues, eigenvectors = np.linalg.eigh(covariance)
         major_axis = eigenvectors[:, int(np.argmax(eigenvalues))]
         expected_angle = math.degrees(math.atan2(major_axis[1], major_axis[0]))
-        angle_error = abs(((float(geometry["orientation_deg"]) - expected_angle + 90) % 180) - 90)
+        measured_center = geometry["centroid_px"]
+        measured_angle = geometry["orientation_deg"]
+        if measured_center is None or measured_angle is None:
+            self.fail("A non-empty shape must have a centroid and principal-axis angle.")
+        angle_error = abs(((measured_angle - expected_angle + 90) % 180) - 90)
 
         self.assertEqual(geometry["area_px"], int(np.count_nonzero(mask)))
-        self.assertAlmostEqual(geometry["centroid_px"][0], expected_center[0], places=9)
-        self.assertAlmostEqual(geometry["centroid_px"][1], expected_center[1], places=9)
+        self.assertAlmostEqual(measured_center[0], expected_center[0], places=9)
+        self.assertAlmostEqual(measured_center[1], expected_center[1], places=9)
         self.assertLess(angle_error, 1e-8)
         self.assertAlmostEqual(geometry["area_pct"], 100 * np.count_nonzero(mask) / mask.size)
 
@@ -201,7 +209,7 @@ class VisionPipelineTests(unittest.TestCase):
             (idx for idx in range(first_lost + 1, len(statuses)) if statuses[idx] == "REACQUIRING"),
             None,
         )
-        self.assertIsNotNone(reacquiring_after_loss)
+        assert reacquiring_after_loss is not None
         self.assertIn("TRACKING", statuses[reacquiring_after_loss + 1 :])
         self.assertTrue(all(record["area_px"] == 0 for record in lost_records))
         self.assertTrue(all(int(record["area_px"]) > 0 for record in tracking_records))
@@ -218,7 +226,7 @@ def run_end_to_end_demo() -> None:
         sample_path = Path(temp_dir) / "sample_input.avi"
         writer = cv2.VideoWriter(
             str(sample_path),
-            cv2.VideoWriter_fourcc(*"MJPG"),
+            cv2.VideoWriter.fourcc(*"MJPG"),
             30.0,
             IMAGE_SIZE,
         )

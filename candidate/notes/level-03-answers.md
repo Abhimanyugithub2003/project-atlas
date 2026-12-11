@@ -1,7 +1,7 @@
 # Level 3 Engineering Answers
 
 1. **Hybrid architecture and sampling rate**  
-   The plain-English grounder runs in a single background worker at startup and after tracking is lost; `process_frame` only polls the future and never waits for the API. On a 640×480 CPU test, the 42-frame video run measured 89.8 FPS with 12.98 ms p95 `process_frame` latency; the warmed local tracking loop measured 90.1 FPS, 11.09 ms mean, and 12.04 ms p95.
+   The plain-English grounder runs in a single background worker at startup and after tracking is lost; `process_frame` only polls the future and never waits for the API. On a 640×480 CPU test, the 42-frame video run measured 79.7 FPS with 15.49 ms p95 `process_frame` latency; the warmed local tracking loop measured 80.0 FPS, 12.50 ms mean, and 15.82 ms p95.
 
 2. **Mask image processing**  
    Grounding initializes GrabCut inside a bounded image region; morphological opening/closing and connected-component selection clean its binary mask. Sparse forward/backward optical flow, RANSAC motion checks, and HSV appearance comparison reject drift; centroid, tight box, area, normalized coordinates, and principal-axis angle are computed from the mask. A synthetic rotated polygon test matched raster pixel area and centroid exactly and PCA angle within `1e-8` degrees.

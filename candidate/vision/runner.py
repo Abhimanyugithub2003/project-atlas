@@ -211,7 +211,7 @@ def main() -> int:
                     height, width = frame.shape[:2]
                     candidate_writer = cv2.VideoWriter(
                         str(video_path),
-                        cv2.VideoWriter_fourcc(*"mp4v"),
+                        cv2.VideoWriter.fourcc(*"mp4v"),
                         max(1.0, fps),
                         (width, height),
                     )

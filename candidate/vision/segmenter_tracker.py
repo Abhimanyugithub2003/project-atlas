@@ -64,7 +64,7 @@ def clean_mask(mask: np.ndarray, predicted_mask: np.ndarray | None = None) -> np
     kernel_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
     binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel_open)
     binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel_close)
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(binary, connectivity=8)
     if count <= 1:
         return np.zeros_like(binary)
 
@@ -229,12 +229,22 @@ class MaskTracker:
             return None
 
         next_points, forward_status, _ = cv2.calcOpticalFlowPyrLK(
-            self.gray, gray, points, None, winSize=(21, 21), maxLevel=3
+            self.gray,
+            gray,
+            points,
+            np.empty_like(points),
+            winSize=(21, 21),
+            maxLevel=3,
         )
         if next_points is None or forward_status is None:
             return None
         back_points, backward_status, _ = cv2.calcOpticalFlowPyrLK(
-            gray, self.gray, next_points, None, winSize=(21, 21), maxLevel=3
+            gray,
+            self.gray,
+            next_points,
+            np.empty_like(next_points),
+            winSize=(21, 21),
+            maxLevel=3,
         )
         if back_points is None or backward_status is None:
             return None
