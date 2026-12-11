@@ -58,6 +58,14 @@ Live webcam:
 py candidate\vision\runner.py --prompt "the person holding a backpack" --live camera:0 --display
 ```
 
+For a local white-sheet check that does not use Gemini or require training data:
+
+```powershell
+py candidate\vision\runner.py --detect-white-sheet --live camera:0 --display
+```
+
+This uses brightness and rectangular-shape heuristics, so a large, bright rectangular object may also be reported as a sheet. A contrasting background and keeping the sheet fully in frame improve detection.
+
 Live sequential image directory (use zero-padded filenames to preserve ordering):
 
 ```powershell

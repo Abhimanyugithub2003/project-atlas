@@ -208,6 +208,55 @@ class MockGrounder:
         return Grounding(True, self.bbox_norm, description, 1.0)
 
 
+class WhiteSheetGrounder:
+    """Local color-and-shape detector for a large white sheet; no API or training required."""
+
+    def ground(self, frame: np.ndarray, description: str) -> Grounding:
+        if frame is None or frame.size == 0 or frame.ndim != 3 or frame.shape[2] != 3:
+            raise GroundingError("Cannot detect a white sheet in an empty or invalid frame.")
+
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        lower = np.array((0, 0, 170), dtype=np.uint8)
+        upper = np.array((180, 90, 255), dtype=np.uint8)
+        mask = cv2.inRange(hsv, lower, upper)
+        close_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, close_kernel, iterations=2)
+        open_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, open_kernel)
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        height, width = frame.shape[:2]
+        frame_area = float(width * height)
+        candidates: list[tuple[float, tuple[int, int, int, int]]] = []
+        for contour in contours:
+            contour_area = float(cv2.contourArea(contour))
+            if contour_area < frame_area * 0.035 or contour_area > frame_area * 0.95:
+                continue
+
+            x, y, box_width, box_height = cv2.boundingRect(contour)
+            short_side, long_side = sorted((box_width, box_height))
+            aspect_ratio = short_side / long_side
+            if aspect_ratio < 0.35:
+                continue
+
+            rectangle_area = float(box_width * box_height)
+            if contour_area / rectangle_area < 0.35:
+                continue
+            candidates.append((contour_area, (x, y, box_width, box_height)))
+
+        if not candidates:
+            return Grounding(False, None, "white sheet", 0.0)
+
+        _, (x, y, box_width, box_height) = max(candidates, key=lambda item: item[0])
+        bbox_norm = (
+            x / width,
+            y / height,
+            box_width / width,
+            box_height / height,
+        )
+        return Grounding(True, bbox_norm, "white sheet", 1.0)
+
+
 def create_grounder(mock_box: tuple[float, float, float, float] | None = None) -> VisionGrounder | MockGrounder:
     mode = os.getenv("VISION_GROUNDER_MODE", "api").strip().lower()
     if mode == "mock":

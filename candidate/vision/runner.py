@@ -15,10 +15,10 @@ import numpy as np
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from candidate.vision.grounder import create_grounder
+    from candidate.vision.grounder import WhiteSheetGrounder, create_grounder
     from candidate.vision.pipeline import VisionPipeline
 else:
-    from .grounder import create_grounder
+    from .grounder import WhiteSheetGrounder, create_grounder
     from .pipeline import VisionPipeline
 
 
@@ -65,7 +65,11 @@ def ensure_preview_support() -> None:
         ) from exc
 
 
-def annotate_frame(frame: np.ndarray, result: dict[str, Any]) -> np.ndarray:
+def annotate_frame(
+    frame: np.ndarray,
+    result: dict[str, Any],
+    success_label: str = "FOUND IT",
+) -> np.ndarray:
     output = frame.copy()
     mask = result["mask"]
     if isinstance(mask, np.ndarray) and np.any(mask):
@@ -91,9 +95,14 @@ def annotate_frame(frame: np.ndarray, result: dict[str, Any]) -> np.ndarray:
 
     status = str(result["status"])
     color = (0, 200, 0) if status == "TRACKING" else (0, 180, 255) if status == "REACQUIRING" else (0, 0, 255)
-    display_status = "FOUND IT" if status == "TRACKING" else status
-    cv2.rectangle(output, (8, 8), (230, 44), (25, 25, 25), -1)
-    cv2.putText(output, display_status, (16, 33), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
+    display_status = success_label if status == "TRACKING" else status
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    font_scale = 0.7
+    thickness = 2
+    text_width = cv2.getTextSize(display_status, font, font_scale, thickness)[0][0]
+    label_right = min(output.shape[1] - 8, max(230, 24 + text_width))
+    cv2.rectangle(output, (8, 8), (label_right, 44), (25, 25, 25), -1)
+    cv2.putText(output, display_status, (16, 33), font, font_scale, color, thickness)
     cv2.putText(
         output,
         f"{float(result['fps_instant']):.1f} FPS",
@@ -176,7 +185,12 @@ def iter_input_frames(args: argparse.Namespace) -> tuple[Iterator[tuple[np.ndarr
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--prompt", required=True, help="Plain-English description of the target object.")
+    parser.add_argument("--prompt", help="Plain-English description of the target object.")
+    parser.add_argument(
+        "--detect-white-sheet",
+        action="store_true",
+        help="Detect a large white sheet locally without an API or training data.",
+    )
     inputs = parser.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--video", help="Path to a complete video file.")
     inputs.add_argument("--live", help="Camera index (0), camera:0, or a directory of image frames.")
@@ -190,7 +204,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
-    args = build_parser().parse_args()
+    parser = build_parser()
+    args = parser.parse_args()
+    if args.detect_white_sheet and args.prompt:
+        parser.error("--prompt cannot be used with --detect-white-sheet.")
+    if not args.detect_white_sheet and not args.prompt:
+        parser.error("--prompt is required unless --detect-white-sheet is used.")
     if not math.isfinite(args.live_fps) or args.live_fps <= 0:
         raise SystemExit("--live-fps must be greater than zero.")
     if args.display:
@@ -202,7 +221,9 @@ def main() -> int:
         mock_box = parse_mock_box(args.mock_box)
     except argparse.ArgumentTypeError as exc:
         raise SystemExit(str(exc)) from exc
-    grounder = create_grounder(mock_box)
+    grounder = WhiteSheetGrounder() if args.detect_white_sheet else create_grounder(mock_box)
+    target_description = "white sheet" if args.detect_white_sheet else args.prompt
+    success_label = "WHITE SHEET DETECTED" if args.detect_white_sheet else "FOUND IT"
     frames, fps, input_name = iter_input_frames(args)
     output_dir = Path(args.out_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -219,8 +240,8 @@ def main() -> int:
     try:
         with tracks_path.open("w", encoding="utf-8") as tracks_file:
             for frame, timestamp in frames:
-                result = pipeline.process_frame(frame, timestamp, args.prompt)
-                annotated = annotate_frame(frame, result)
+                result = pipeline.process_frame(frame, timestamp, target_description)
+                annotated = annotate_frame(frame, result, success_label=success_label)
                 frame_writer = writer
                 if frame_writer is None:
                     height, width = frame.shape[:2]

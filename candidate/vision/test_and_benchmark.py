@@ -20,7 +20,13 @@ ROOT = Path(__file__).resolve().parents[2]
 if __package__ in (None, ""):
     sys.path.insert(0, str(ROOT))
 
-from candidate.vision.grounder import Grounding, GroundingError, MockGrounder, _parse_grounding
+from candidate.vision.grounder import (
+    Grounding,
+    GroundingError,
+    MockGrounder,
+    WhiteSheetGrounder,
+    _parse_grounding,
+)
 from candidate.vision.pipeline import VisionPipeline
 from candidate.vision.runner import annotate_frame, ensure_preview_support, iter_input_frames
 from candidate.vision.segmenter_tracker import extract_geometry
@@ -161,6 +167,31 @@ class VisionPipelineTests(unittest.TestCase):
         labels = [call.args[1] for call in put_text.call_args_list]
         self.assertIn("FOUND IT", labels)
         self.assertIn("30.0 FPS", labels)
+
+    def test_white_sheet_grounder_finds_large_bright_rectangle_without_api(self) -> None:
+        frame = np.zeros((IMAGE_SIZE[1], IMAGE_SIZE[0], 3), dtype=np.uint8)
+        cv2.rectangle(frame, (190, 80), (450, 410), (245, 245, 245), -1)
+        grounder = WhiteSheetGrounder()
+
+        found = grounder.ground(frame, "white sheet")
+        absent = grounder.ground(np.zeros_like(frame), "white sheet")
+
+        self.assertTrue(found.visible)
+        self.assertIsNotNone(found.bbox_norm)
+        self.assertFalse(absent.visible)
+
+    def test_white_sheet_preview_displays_detected_label(self) -> None:
+        frame = np.zeros((IMAGE_SIZE[1], IMAGE_SIZE[0], 3), dtype=np.uint8)
+        result = {
+            "mask": np.zeros((IMAGE_SIZE[1], IMAGE_SIZE[0]), dtype=np.uint8),
+            "status": "TRACKING",
+            "fps_instant": 30.0,
+        }
+        with patch.object(cv2, "putText") as put_text:
+            annotate_frame(frame, result, success_label="WHITE SHEET DETECTED")
+
+        labels = [call.args[1] for call in put_text.call_args_list]
+        self.assertIn("WHITE SHEET DETECTED", labels)
 
     def test_slow_grounder_does_not_block_frame_call(self) -> None:
         class SlowGrounder:
