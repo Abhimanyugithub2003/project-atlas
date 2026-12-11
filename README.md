@@ -73,6 +73,25 @@ For **Level 3 (Independent CV Task)**, use Python (recommended, e.g., OpenCV/Num
 
 ---
 
+## Level 3 Quick Start — Independent Vision
+
+See [`candidate/vision/README.md`](./candidate/vision/README.md) for setup and input options. From the repository root on Windows:
+
+```powershell
+py -3.13 -m pip install -r .\candidate\vision\requirements.txt
+py -3.13 .\candidate\vision\test_and_benchmark.py
+```
+
+To detect a large white sheet locally, without an API key or training data:
+
+```powershell
+py -3.13 .\candidate\vision\runner.py --detect-white-sheet --live camera:0 --display
+```
+
+For other plain-English targets, configure the vision API in `candidate\vision\.env`, then run with `--prompt "your target description"`. Press **q** to close the preview. The runner writes its annotated video and tracking data to `candidate\vision\out\`.
+
+---
+
 ## Good to Know Up Front
 
 - **Runtime requirement:** Node.js >= 20 runs the ATLAS-6R simulator engine and 3D viewer even when your controller is written in Python or another language.
