@@ -91,8 +91,9 @@ def annotate_frame(frame: np.ndarray, result: dict[str, Any]) -> np.ndarray:
 
     status = str(result["status"])
     color = (0, 200, 0) if status == "TRACKING" else (0, 180, 255) if status == "REACQUIRING" else (0, 0, 255)
+    display_status = "FOUND IT" if status == "TRACKING" else status
     cv2.rectangle(output, (8, 8), (230, 44), (25, 25, 25), -1)
-    cv2.putText(output, status, (16, 33), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
+    cv2.putText(output, display_status, (16, 33), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
     cv2.putText(
         output,
         f"{float(result['fps_instant']):.1f} FPS",

@@ -22,7 +22,7 @@ if __package__ in (None, ""):
 
 from candidate.vision.grounder import Grounding, GroundingError, MockGrounder, _parse_grounding
 from candidate.vision.pipeline import VisionPipeline
-from candidate.vision.runner import ensure_preview_support, iter_input_frames
+from candidate.vision.runner import annotate_frame, ensure_preview_support, iter_input_frames
 from candidate.vision.segmenter_tracker import extract_geometry
 
 
@@ -147,6 +147,20 @@ class VisionPipelineTests(unittest.TestCase):
         with patch.object(cv2, "namedWindow", side_effect=cv2.error("headless build")):
             with self.assertRaisesRegex(RuntimeError, "GUI-enabled OpenCV"):
                 ensure_preview_support()
+
+    def test_tracking_preview_displays_found_it(self) -> None:
+        frame = np.zeros((IMAGE_SIZE[1], IMAGE_SIZE[0], 3), dtype=np.uint8)
+        result = {
+            "mask": np.zeros((IMAGE_SIZE[1], IMAGE_SIZE[0]), dtype=np.uint8),
+            "status": "TRACKING",
+            "fps_instant": 30.0,
+        }
+        with patch.object(cv2, "putText") as put_text:
+            annotate_frame(frame, result)
+
+        labels = [call.args[1] for call in put_text.call_args_list]
+        self.assertIn("FOUND IT", labels)
+        self.assertIn("30.0 FPS", labels)
 
     def test_slow_grounder_does_not_block_frame_call(self) -> None:
         class SlowGrounder:
