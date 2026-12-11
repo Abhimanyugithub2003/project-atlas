@@ -52,3 +52,27 @@ Commit these alongside `candidate/` and `assessment/results.json` on your named 
    ```
    Confirm all six scenarios and both Black Box checks pass. The validator saves the Level 2 record to `assessment/results.json`.
 6. Save answers to `candidate/notes/level-02-answers.md`, commit `candidate/` and `assessment/results.json` on your named branch, and push it. Level 2 is locally validated; commit and push remain the submission steps.
+
+## Level 3 Workflow (Independent Computer Vision)
+
+1. Read `assessment/level-03/TASK.md` and `assessment/level-03/QUESTIONNAIRE.md`. This is a separate vision task under `candidate/vision/`; it does not use the robot simulator or its browser dashboard. There is no `npm run validate -- --level 3` command.
+2. From the repository root, install the Python dependencies:
+   ```powershell
+   py -3.13 -m pip install -r .\candidate\vision\requirements.txt
+   ```
+3. Run the offline suite. It creates a synthetic sample, checks geometry and loss/re-acquisition, benchmarks the CPU tracker, and writes the annotated video and track data without requiring an API key:
+   ```powershell
+   py -3.13 .\candidate\vision\test_and_benchmark.py
+   Start-Process .\candidate\vision\out\annotated.mp4
+   ```
+   Confirm all seven tests pass and the 640×480 CPU benchmark sustains at least 15 FPS. The generated outputs are `candidate/vision/out/annotated.mp4` and `candidate/vision/out/tracks.jsonl`.
+4. To process a real video with plain-English grounding, copy `candidate/vision/.env.example` to `candidate/vision/.env` and set `VISION_API_URL`, `VISION_API_KEY`, `VISION_MODEL`, and `VISION_GROUNDER_MODE=api`. Never commit the real `.env` or API key. Use a video file that actually exists on your computer:
+   ```powershell
+   $video = "C:\path\to\your-existing-video.mp4" # Replace with the real file path
+   Test-Path $video # Must return True
+   py -3.13 .\candidate\vision\runner.py --prompt "the red mug near the left edge" --video "$video"
+   Start-Process .\candidate\vision\out\annotated.mp4
+   ```
+   The runner also accepts `--live camera:0 --display` for a webcam or `--live C:\path\to\frames --live-fps 30` for an image-frame directory. Real prompt-based detection requires valid API settings; mock mode is only for a known normalized target box.
+5. Review the JSONL records for per-frame status, mask-derived geometry, movement, FPS, and grounding age. Save questionnaire answers to `candidate/notes/level-03-answers.md`.
+6. Commit `candidate/vision/` and `candidate/notes/level-03-answers.md` on your named branch and push it before the live evaluation. The evaluator supplies an API key if needed, a plain-English prompt, and an unseen video or live frame stream.

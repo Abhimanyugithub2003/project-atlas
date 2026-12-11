@@ -25,6 +25,7 @@ else:
 ROOT = Path(__file__).resolve().parents[2]
 VISION_DIR = Path(__file__).resolve().parent
 IMAGE_SUFFIXES = {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff"}
+PREVIEW_WINDOW_NAME = "Prompt-driven segmentation"
 
 
 def load_dotenv() -> None:
@@ -51,6 +52,17 @@ def parse_mock_box(value: str | None) -> tuple[float, float, float, float] | Non
     if len(values) != 4:
         raise argparse.ArgumentTypeError("mock box must be four comma-separated numbers")
     return (values[0], values[1], values[2], values[3])
+
+
+def ensure_preview_support() -> None:
+    try:
+        cv2.namedWindow(PREVIEW_WINDOW_NAME, cv2.WINDOW_NORMAL)
+        cv2.destroyWindow(PREVIEW_WINDOW_NAME)
+    except cv2.error as exc:
+        raise RuntimeError(
+            "`--display` requires GUI-enabled OpenCV. Install `opencv-python` from "
+            "candidate\\vision\\requirements.txt; `opencv-python-headless` cannot open windows."
+        ) from exc
 
 
 def annotate_frame(frame: np.ndarray, result: dict[str, Any]) -> np.ndarray:
@@ -180,6 +192,8 @@ def main() -> int:
     args = build_parser().parse_args()
     if not math.isfinite(args.live_fps) or args.live_fps <= 0:
         raise SystemExit("--live-fps must be greater than zero.")
+    if args.display:
+        ensure_preview_support()
     load_dotenv()
     if args.grounder_mode:
         os.environ["VISION_GROUNDER_MODE"] = args.grounder_mode
@@ -229,7 +243,7 @@ def main() -> int:
                 if result["grounding_error"]:
                     last_grounding_error = str(result["grounding_error"])
                 if args.display:
-                    cv2.imshow("Prompt-driven segmentation", annotated)
+                    cv2.imshow(PREVIEW_WINDOW_NAME, annotated)
                     if cv2.waitKey(1) & 0xFF == ord("q"):
                         break
                 if args.max_frames and frame_count >= args.max_frames:

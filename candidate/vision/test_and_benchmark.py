@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -21,7 +22,7 @@ if __package__ in (None, ""):
 
 from candidate.vision.grounder import Grounding, GroundingError, MockGrounder, _parse_grounding
 from candidate.vision.pipeline import VisionPipeline
-from candidate.vision.runner import iter_input_frames
+from candidate.vision.runner import ensure_preview_support, iter_input_frames
 from candidate.vision.segmenter_tracker import extract_geometry
 
 
@@ -141,6 +142,11 @@ class VisionPipelineTests(unittest.TestCase):
         self.assertEqual(len(samples), 3)
         self.assertEqual([timestamp for _, timestamp in samples], [0.0, 0.05, 0.1])
         self.assertEqual(samples[0][0].shape, (IMAGE_SIZE[1], IMAGE_SIZE[0], 3))
+
+    def test_preview_reports_headless_opencv_clearly(self) -> None:
+        with patch.object(cv2, "namedWindow", side_effect=cv2.error("headless build")):
+            with self.assertRaisesRegex(RuntimeError, "GUI-enabled OpenCV"):
+                ensure_preview_support()
 
     def test_slow_grounder_does_not_block_frame_call(self) -> None:
         class SlowGrounder:

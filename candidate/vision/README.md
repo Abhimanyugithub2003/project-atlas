@@ -10,6 +10,8 @@ From the repository root, install the declared Python dependencies:
 py -m pip install -r candidate\vision\requirements.txt
 ```
 
+The requirements use GUI-enabled `opencv-python`, which is needed for the `--display` preview. Do not install `opencv-python-headless` alongside it.
+
 ## Offline Verification
 
 The test command uses synthetic 640×480 frames and a local mock grounder; it requires no API key or sample download:
